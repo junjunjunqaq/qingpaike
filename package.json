@@ -1,0 +1,13 @@
+{
+  "name": "qingpaike-scheduler",
+  "version": "1.0.0",
+  "description": "轻排课 · 普拉提小班可视化排课系统（Node.js + SQLite 单端口部署）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:single": "node server.js --no-auth"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
