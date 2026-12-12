@@ -719,6 +719,134 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // 5. Teacher-scoped backup export / restore
+    if (pathname.startsWith('/api/backup')) {
+      const teacher = getAuthenticatedTeacher(req);
+      if (!teacher) {
+        return sendJson(res, 401, { error: '请先登录教师账号' });
+      }
+
+      if (pathname === '/api/backup/export' && method === 'GET') {
+        const rows = db.prepare('SELECT id FROM schedules WHERE teacher_id = ? ORDER BY created_at ASC').all(teacher.id);
+        return sendJson(res, 200, {
+          format: 'qingpaike-backup',
+          version: 1,
+          exportedAt: Date.now(),
+          teacher: { username: teacher.username, displayName: teacher.displayName },
+          schedules: rows.map(r => loadFullSchedule(r.id))
+        });
+      }
+
+      if (pathname === '/api/backup/import' && method === 'POST') {
+        const body = await readJsonBody(req, 8 * 1024 * 1024);
+        if (body.format !== 'qingpaike-backup' || !Array.isArray(body.schedules)) {
+          return sendJson(res, 400, { error: '备份文件格式不正确' });
+        }
+        for (const s of body.schedules) {
+          if (!s || typeof s !== 'object' || !Array.isArray(s.slots) || !Array.isArray(s.members) || !Array.isArray(s.assignments)) {
+            return sendJson(res, 400, { error: '备份文件内容不完整' });
+          }
+        }
+
+        db.exec('BEGIN');
+        try {
+          db.prepare('DELETE FROM schedules WHERE teacher_id = ?').run(teacher.id);
+          const insertSchedule = db.prepare(`
+            INSERT INTO schedules (id, teacher_id, title, mode, themes_json, default_min_cap, default_max_cap, finalized, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          const insertSlot = db.prepare(`
+            INSERT INTO slots (id, schedule_id, sort_index, weekday, time, title, note, min_cap, max_cap)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          const insertMember = db.prepare(`
+            INSERT INTO members (id, schedule_id, nickname, pin, must_slots_json, avail_slots_json, topic_prefs_json, custom_times_json, target_mode, note, hidden, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `);
+          const insertAssign = db.prepare(`
+            INSERT OR IGNORE INTO assignments (id, schedule_id, slot_id, member_id, locked, source)
+            VALUES (?, ?, ?, ?, ?, ?)
+          `);
+          const now = Date.now();
+
+          for (const s of body.schedules) {
+            const newScheduleId = `s_${randomId(8)}`;
+            insertSchedule.run(
+              newScheduleId,
+              teacher.id,
+              String(s.title || '导入的排课'),
+              s.mode === 'topic' ? 'topic' : 'fixed',
+              JSON.stringify(Array.isArray(s.themes) ? s.themes : []),
+              Math.max(1, Number(s.defaultMinCap || 3)),
+              Math.max(1, Number(s.defaultMaxCap || 5)),
+              s.finalized ? 1 : 0,
+              Number(s.createdAt) || now,
+              Number(s.updatedAt) || now
+            );
+
+            const slotMap = new Map();
+            s.slots.forEach((sl, i) => {
+              const oldId = String(sl.id || `sl_${i}`);
+              const newSlotId = `sl_${randomId(6)}`;
+              slotMap.set(oldId, newSlotId);
+              insertSlot.run(
+                newSlotId,
+                newScheduleId,
+                Number(sl.index || i + 1),
+                Number(sl.weekday || 1),
+                String(sl.time || '19:30'),
+                String(sl.title || '团课'),
+                String(sl.note || ''),
+                Math.max(1, Number(sl.minCap || 3)),
+                Math.max(1, Number(sl.maxCap || 5))
+              );
+            });
+
+            const memberMap = new Map();
+            s.members.forEach((m, i) => {
+              const oldId = String(m.id || `m_${i}`);
+              const newMemberId = `m_${randomId(6)}`;
+              memberMap.set(oldId, newMemberId);
+              insertMember.run(
+                newMemberId,
+                newScheduleId,
+                String(m.nickname || `会员${i + 1}`),
+                String(m.pin || String(1001 + i)),
+                JSON.stringify((Array.isArray(m.mustSlots) ? m.mustSlots : []).map(id => slotMap.get(String(id))).filter(Boolean)),
+                JSON.stringify((Array.isArray(m.availSlots) ? m.availSlots : []).map(id => slotMap.get(String(id))).filter(Boolean)),
+                JSON.stringify(Array.isArray(m.topicPrefs) ? m.topicPrefs : []),
+                JSON.stringify(Array.isArray(m.customTimes) ? m.customTimes : []),
+                String(m.targetMode || 'all'),
+                String(m.note || ''),
+                m.hidden ? 1 : 0,
+                Number(m.updatedAt) || now
+              );
+            });
+
+            for (const a of s.assignments) {
+              const resolvedSlot = slotMap.get(String(a.slotId));
+              const resolvedMember = memberMap.get(String(a.memberId));
+              if (!resolvedSlot || !resolvedMember) continue;
+              insertAssign.run(
+                `as_${randomId(6)}`,
+                newScheduleId,
+                resolvedSlot,
+                resolvedMember,
+                a.locked ? 1 : 0,
+                String(a.source || 'auto')
+              );
+            }
+          }
+          db.exec('COMMIT');
+        } catch (err) {
+          db.exec('ROLLBACK');
+          throw err;
+        }
+
+        return sendJson(res, 200, { ok: true, restoredSchedules: body.schedules.length });
+      }
+    }
+
     sendJson(res, 404, { error: 'Not Found' });
   } catch (err) {
     console.error('[Server Error]', err);

@@ -42,6 +42,8 @@
    - 自动生成适合发微信群的 PNG 课表图与文字版排课结果；仅对重名会员保留手机后 4 位区分，其余自动隐藏尾号保护隐私。
 6. **零第三方 npm 依赖，单端口开箱即用**
    - 仅依赖 **Node.js (>= 22.5.0)** 内置 `http` 与 `node:sqlite`，无需安装任何 npm 包或独立数据库服务。
+7. **数据导出与备份恢复**
+   - 教师可在工作台左下角一键把当前账号下全部期次（含时段、会员、排课与锁定状态）导出为 JSON 备份文件；需要时用「导入备份恢复」还原。导入前会二次确认，且会覆盖当前账号下的全部期次。
 
 ### 📸 界面截图
 
@@ -56,6 +58,17 @@
 ### 🚀 部署指南
 
 > **环境要求**：Node.js **22.5.0 及以上**（使用了内置 `node:sqlite` 模块）。
+
+#### 方式零：WorkBuddy 在线版（无需服务器 / 域名 / 内网穿透，推荐给老师）
+
+> **在线试用 / 使用地址**：<https://qingpaike-scheduler.app.workbuddy.host/?sharecode=XWIIMLNA3U>
+
+这是本项目通过 WorkBuddy「发布为应用」托管的在线版本。老师与会员用浏览器或微信直接打开链接即可使用，**不需要安装 WorkBuddy 客户端**，也不需要自己配置服务器、域名或内网穿透。数据保存在 WorkBuddy 为该应用分配的云端沙箱中，按教师账号隔离；本地 `data/` 目录不保存云端数据。
+
+- 老师：打开链接 → 注册教师账号 → 建期次/排课 → 复制填表链接发微信群。
+- 会员：打开填表链接，免登录填写昵称与手机后 4 位。
+- 维护者：代码更新后重新发布到同一目录即可，**分享链接保持不变**；如需迁移数据，请先在工作台导出 JSON 备份。
+- 管理入口：WorkBuddy「设置 — 数据管理 — 应用」。
 
 #### 方式一：在自己电脑上运行（个人自用推荐）
 
@@ -157,10 +170,22 @@ It streamlines the recurring monthly/weekly scheduling workflow:
 - **Visual Board, Auto-Scheduler & Rebalance Suggestions**: Lock confirmed seats (🔒), drag-and-drop members (with available slots highlighted in dashed outlines), apply one-click cross-class suggestions, and soft-delete/restore members.
 - **One-Click Poster & Text Export**: Generates a shareable PNG timetable and text summary while automatically masking phone suffixes except for duplicate nicknames.
 - **Zero External Dependencies**: Runs on pure **Node.js (>= 22.5.0)** with built-in `http` and `node:sqlite`.
+- **Backup & Restore**: Export all schedules of the signed-in teacher (slots, members, assignments and locks) to a JSON file, and restore it later. Import asks for confirmation and replaces all existing schedules of that teacher.
 
 ### 🚀 Quick Start & Deployment
 
 > **Requirement**: Node.js **>= 22.5.0** (uses built-in `node:sqlite`).
+
+#### Option 0: WorkBuddy hosted edition (no server / domain / tunnel required)
+
+> **Live app**: <https://qingpaike-scheduler.app.workbuddy.host/?sharecode=XWIIMLNA3U>
+
+This is the online edition published through WorkBuddy's "Publish App" capability. Teachers and members only need a browser or WeChat — **no WorkBuddy client installation**, and no server, domain or tunnel setup. Data lives in the app's cloud sandbox and is isolated per teacher account; the local `data/` directory is not used by the hosted edition.
+
+- Teachers: open the link → register → create a schedule → copy the member form link into a WeChat group.
+- Members: open the form link and submit without an account.
+- Maintainer: republish from the same directory after code changes; **the share link stays the same**. Export a JSON backup before migrating data.
+- Manage it in WorkBuddy under **Settings — Data Management — Apps**.
 
 #### Option 1: Local / Personal Use (Single-User Mode)
 

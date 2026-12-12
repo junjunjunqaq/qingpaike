@@ -3977,6 +3977,57 @@ ${rawText}`;
       appState = createEmptyState();
       showAuthScreen();
     });
+
+    document.getElementById('btn-export-backup').addEventListener('click', async () => {
+      if (!IS_HTTP_SERVER || !currentTeacher) {
+        showToast('请先登录教师账号');
+        return;
+      }
+      try {
+        const payload = await api('/api/backup/export');
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const d = new Date();
+        const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        a.href = url;
+        a.download = `轻排课备份_${currentTeacher.username}_${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('备份文件已开始下载，请妥善保存');
+      } catch (err) {
+        showToast('导出失败：' + err.message);
+      }
+    });
+
+    document.getElementById('btn-import-backup').addEventListener('click', () => {
+      if (!IS_HTTP_SERVER || !currentTeacher) {
+        showToast('请先登录教师账号');
+        return;
+      }
+      document.getElementById('backup-file-input').click();
+    });
+
+    document.getElementById('backup-file-input').addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!window.confirm('导入备份会覆盖当前账号下的全部期次数据，且不可撤销。确定继续吗？')) {
+        event.target.value = '';
+        return;
+      }
+      try {
+        const text = await file.text();
+        await api('/api/backup/import', { method: 'POST', body: JSON.parse(text) });
+        event.target.value = '';
+        await refreshSchedulesListAndCurrent();
+        showToast('备份已恢复');
+      } catch (err) {
+        event.target.value = '';
+        showToast('导入失败：' + err.message);
+      }
+    });
   }
 
   // ---------- Periods & Auth Helpers ----------
