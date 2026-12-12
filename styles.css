@@ -290,6 +290,9 @@ input:focus, textarea:focus {
 .rail-footer {
   margin-top: auto;
   padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .full-width {
@@ -2246,6 +2249,12 @@ dialog::backdrop {
 .password-input-wrap input {
   width: 100%;
   padding-right: 38px;
+}
+
+.password-input-wrap input::-ms-reveal,
+.password-input-wrap input::-ms-clear,
+.password-input-wrap input::-webkit-credentials-auto-fill-button {
+  display: none !important;
 }
 
 .password-eye-btn {
