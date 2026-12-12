@@ -3921,12 +3921,12 @@ ${rawText}`;
     const eyeShow = document.getElementById('icon-eye-show');
     const eyeHide = document.getElementById('icon-eye-hide');
     eyeBtn.addEventListener('click', () => {
-      const showing = pwdInput.type === 'text';
-      pwdInput.type = showing ? 'password' : 'text';
-      eyeBtn.setAttribute('aria-pressed', String(!showing));
-      eyeBtn.setAttribute('aria-label', showing ? '显示密码' : '隐藏密码');
-      eyeShow.hidden = !showing;
-      eyeHide.hidden = showing;
+      pwdInput.type = pwdInput.type === 'text' ? 'password' : 'text';
+      const nowShowing = pwdInput.type === 'text';
+      eyeBtn.setAttribute('aria-pressed', String(nowShowing));
+      eyeBtn.setAttribute('aria-label', nowShowing ? '隐藏密码' : '显示密码');
+      eyeShow.style.setProperty('display', nowShowing ? 'none' : 'block', 'important');
+      eyeHide.style.setProperty('display', nowShowing ? 'block' : 'none', 'important');
     });
 
     // Teacher Auth Form
@@ -4164,8 +4164,8 @@ ${rawText}`;
       pwdInput.type = 'password';
       eyeBtn.setAttribute('aria-pressed', 'false');
       eyeBtn.setAttribute('aria-label', '显示密码');
-      document.getElementById('icon-eye-show').hidden = false;
-      document.getElementById('icon-eye-hide').hidden = true;
+      document.getElementById('icon-eye-show').style.setProperty('display', 'block', 'important');
+      document.getElementById('icon-eye-hide').style.setProperty('display', 'none', 'important');
     }
     clearTourSpotlight();
   }
